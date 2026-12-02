@@ -1,0 +1,18 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "nearly",
+  "main": ".open-next/worker.js",
+  "compatibility_date": "2026-12-02",
+  "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+  "keep_vars": true,
+  "workers_dev": true,
+  "assets": {
+    "directory": ".open-next/assets",
+    "binding": "ASSETS"
+  },
+  "observability": { "enabled": true },
+  "routes": [
+    { "pattern": "wompon.5starworks.com", "custom_domain": true },
+    { "pattern": "www.wompon.5starworks.com", "custom_domain": true }
+  ]
+}

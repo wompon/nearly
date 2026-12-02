@@ -87,38 +87,67 @@ const SAMPLE_COUPONS: Omit<Coupon, "id" | "created_at" | "created_by">[] = [
 ];
 
 let seeded = false;
+let memory: Coupon[] | null = null;
+let memoryId = 1;
+
+function seedMemory(): Coupon[] {
+  const now = new Date().toISOString();
+  const rows = SAMPLE_COUPONS.map((coupon, index) => ({
+    ...coupon,
+    id: index + 1,
+    created_by: "sample",
+    created_at: now,
+  }));
+  memoryId = rows.length + 1;
+  return rows;
+}
+
+function today(): string {
+  return new Date().toISOString().slice(0, 10);
+}
 
 async function ensureSeeded() {
   if (seeded) return;
-  const existing = await sql<{ count: string }>(
-    "select count(*)::text as count from coupons",
-  );
-  const count = Number(existing[0]?.count ?? 0);
-  if (count === 0) {
-    for (const coupon of SAMPLE_COUPONS) {
-      await sql(
-        `insert into coupons
-          (business_name, title, description, category, neighborhood, discount_label, code, expires_on, created_by)
-         values ($1,$2,$3,$4,$5,$6,$7,$8,$9)`,
-        [
-          coupon.business_name,
-          coupon.title,
-          coupon.description,
-          coupon.category,
-          coupon.neighborhood,
-          coupon.discount_label,
-          coupon.code,
-          coupon.expires_on,
-          "sample",
-        ],
-      );
+  try {
+    const existing = await sql<{ count: string }>(
+      "select count(*)::text as count from coupons",
+    );
+    const count = Number(existing[0]?.count ?? 0);
+    if (count === 0) {
+      for (const coupon of SAMPLE_COUPONS) {
+        await sql(
+          `insert into coupons
+            (business_name, title, description, category, neighborhood, discount_label, code, expires_on, created_by)
+           values ($1,$2,$3,$4,$5,$6,$7,$8,$9)`,
+          [
+            coupon.business_name,
+            coupon.title,
+            coupon.description,
+            coupon.category,
+            coupon.neighborhood,
+            coupon.discount_label,
+            coupon.code,
+            coupon.expires_on,
+            "sample",
+          ],
+        );
+      }
     }
+  } catch {
+    memory = seedMemory();
   }
   seeded = true;
 }
 
 export async function listCoupons(category?: string): Promise<Coupon[]> {
   await ensureSeeded();
+  if (memory) {
+    return memory.filter((coupon) => {
+      if (coupon.expires_on < today()) return false;
+      if (category && category !== "All" && coupon.category !== category) return false;
+      return true;
+    });
+  }
   if (category && category !== "All") {
     return sql<Coupon>(
       `select id, business_name, title, description, category, neighborhood,
@@ -150,6 +179,15 @@ export async function createCoupon(input: {
   created_by: string;
 }): Promise<Coupon> {
   await ensureSeeded();
+  if (memory) {
+    const row: Coupon = {
+      ...input,
+      id: memoryId++,
+      created_at: new Date().toISOString(),
+    };
+    memory.push(row);
+    return row;
+  }
   const rows = await sql<Coupon>(
     `insert into coupons
       (business_name, title, description, category, neighborhood, discount_label, code, expires_on, created_by)
